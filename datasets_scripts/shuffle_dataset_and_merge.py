@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+import pandas as pd
+import os
+
+with open('random_seeds.txt', 'r') as f:
+    # THE ACTUAL SEED TO BE USED IS LOCATED AT POSITION seed_index - 1
+    # SINCE seed_index IS AN INDEX THAT STARTS FROM 1
+    all_actual_seeds = [int(curr_actual_seed_as_str.strip()) for curr_actual_seed_as_str in f.readlines()]
+
+# === User settings ===
+dataset_path = "1191_BNG_pbc_train.csv"
+# dataset_path = "1196_BNG_pharynx_train.csv"
+# dataset_path = "1595_poker_train.csv"
+
+seeds = all_actual_seeds[:30]  # list of random seeds
+
+# === Load dataset once to avoid re-reading from disk ===
+print(f"Loading dataset {dataset_path}...")
+df = pd.read_csv(dataset_path)
+
+# Extract filename and extension
+base, ext = os.path.splitext(dataset_path)
+
+# Find corresponding test dataset
+test_path = dataset_path.replace('train', 'test')
+print(f"Loading test dataset {test_path}...")
+test_df = pd.read_csv(test_path)
+
+# === Iterate over seeds ===
+for i, seed in enumerate(seeds, 1):  # start index from 1 to match your convention
+    print(f"Processing seed_index={i}, actual_seed={seed}...")
+
+    # Shuffle with the given seed
+    shuffled = df.sample(frac=1, random_state=seed).reset_index(drop=True)
+
+    # Concatenate shuffled train data + test data
+    final_df = pd.concat([shuffled, test_df], ignore_index=True)
+
+    # Output file name (seed index is used, not the actual seed, for consistency)
+    out_path = f"{base}_seed{i}{ext}"
+
+    # Save to CSV
+    final_df.to_csv(out_path, index=False)
+    print(f"Saved {out_path}")
+
+print("All datasets generated successfully.")
+
