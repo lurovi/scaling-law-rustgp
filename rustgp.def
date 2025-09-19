@@ -1,0 +1,86 @@
+BootStrap: docker
+From: ubuntu:22.04
+
+%environment
+    export LANG=en_US.UTF-8
+    export LANGUAGE=en_US.UTF-8
+    export LC_ALL=en_US.UTF-8
+    export DEBIAN_FRONTEND=noninteractive
+    export PATH=/usr/local/bin:$PATH
+    export PATH=/root/.cargo/bin:$PATH
+    export TMPDIR=/tmp
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+
+    # Basic setup
+    apt update && apt upgrade -y && apt install -y \
+        software-properties-common build-essential gcc g++ make pkg-config \
+        curl git parallel vim nano locales \
+        && apt clean
+    locale-gen en_US.UTF-8
+    update-locale LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_ALL=en_US.UTF-8
+
+    # Python3.13 installation
+    add-apt-repository ppa:deadsnakes/ppa
+    apt update
+    apt install -y python3.13-full python3.13-venv python3.13-dev
+    curl -sS https://bootstrap.pypa.io/get-pip.py | python3.13
+
+    # Rust and Cargo
+    curl https://sh.rustup.rs -sSf | sh -s -- -y
+    export PATH=/root/.cargo/bin:$PATH
+
+    # === Clone and build rustgp ===
+    cd /root
+    git clone https://github.com/MaLeLab/rustgp.git
+	git clone https://github.com/lurovi/scaling-law-rustgp.git
+	mv rustgp/src scaling-law-rustgp/
+	mv rustgp/Cargo.toml scaling-law-rustgp/
+	cd scaling-law-rustgp
+	cargo build --release --features vectorized,float32
+
+    # === Download dataset ===
+    mkdir -p datasets
+	cd datasets_scripts/
+	pip3.13 install -r requirements.txt
+	python3.13 download_dataset.py
+	python3.13 split_dataset.py
+	python3.13 shuffle_dataset_and_merge.py
+	cd ..
+	mkdir -p params
+	mkdir -p results
+	mkdir -p run_with_exceptions
+
+    # Clean
+    apt clean && rm -rf /var/lib/apt/lists/* /root/.cache/* /var/cache/* /usr/share/doc/*
+    rm -rf /root/.cargo/registry /root/.cargo/git
+
+    # Clean up locale definitions that may leak from host
+    unset LANGUAGE
+    unset LC_ALL
+
+%startscript
+    echo "Container started."
+
+%runscript
+    echo "Container was created."
+
+%test
+    # Check Ubuntu version
+    grep -q '22.04' /etc/os-release && echo "Ubuntu 22.04 detected." || (echo "Unexpected OS" && exit 1)
+
+    # Check compiler version
+    gcc --version
+
+    # Check Python version
+    python3.13 --version
+    python3.13 -c "import pandas as pd" && echo "pandas import OK" || (echo "Import failed" && exit 1)
+
+%labels
+    Author luigirovito2@gmail.com
+    Version v1.0.0
+
+%help
+    Singularity container for scaling-law-rustgp.
+

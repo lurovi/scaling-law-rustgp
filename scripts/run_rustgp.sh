@@ -58,7 +58,7 @@ cargo run --release --features vectorized,float32 -- \
     --pop ${popSize} \
     --generations ${numGen} \
     --cores ${cores} \
-    --cache-size 5000 \
+    --cache-size 250000 \
     --seed ${actualSeed} \
     --csv-output ${output_csv} \
     --generation-logging-step 500 \
