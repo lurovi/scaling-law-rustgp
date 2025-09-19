@@ -2,7 +2,7 @@
 
 # Usage: ./generate_combinations.sh config.json 8
 json_file=$1   # path to JSON config file
-numCores=$2    # constant number of cores for all lines
+config_toml_file=$2    # path to the config.toml file containing additional parameters for the rustgp execution (e.g., cores)
 
 # Output file = same as json file but with .txt extension
 output_file="${json_file%.json}.txt"
@@ -39,7 +39,7 @@ for dataset in "${datasets[@]}"; do
       for trainSize in "${trainSizes[@]}"; do
         for popSize in "${popSizes[@]}"; do
           for numGen in "${numGens[@]}"; do
-            echo "${dataset};${seedIndex};${fset};${trainSize};${popSize};${numGen};${numCores};${runId}" >> "$output_file"
+            echo "${dataset};${seedIndex};${fset};${trainSize};${popSize};${numGen};${config_toml_file};${runId}" >> "$output_file"
           done
         done
       done

@@ -8,6 +8,8 @@ From: ubuntu:22.04
     export DEBIAN_FRONTEND=noninteractive
     export PATH=/usr/local/bin:$PATH
     export PATH=/root/.cargo/bin:$PATH
+    export CARGO_HOME=/root/.cargo
+    export RUSTUP_HOME=/root/.rustup
     export TMPDIR=/tmp
 
 %post
@@ -16,7 +18,7 @@ From: ubuntu:22.04
     # Basic setup
     apt update && apt upgrade -y && apt install -y \
         software-properties-common build-essential gcc g++ make pkg-config \
-        curl git parallel vim nano locales \
+        curl git parallel vim nano locales gzip \
         && apt clean
     locale-gen en_US.UTF-8
     update-locale LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_ALL=en_US.UTF-8
@@ -45,6 +47,19 @@ From: ubuntu:22.04
 	cd datasets_scripts/
 	pip3.13 install -r requirements.txt
 	python3.13 download_dataset.py
+	
+	gzip -d ../datasets/1191_BNG_pbc/1191_BNG_pbc.tsv.gz
+	mv ../datasets/1191_BNG_pbc/1191_BNG_pbc.tsv  ../datasets/
+	rm -rf ../datasets/1191_BNG_pbc
+	
+	gzip -d ../datasets/1196_BNG_pharynx/1196_BNG_pharynx.tsv.gz
+	mv ../datasets/1196_BNG_pharynx/1196_BNG_pharynx.tsv  ../datasets/
+	rm -rf ../datasets/1196_BNG_pharynx
+	
+	gzip -d ../datasets/1595_poker/1595_poker.tsv.gz
+	mv ../datasets/1595_poker/1595_poker.tsv  ../datasets/
+	rm -rf ../datasets/1595_poker
+	
 	python3.13 split_dataset.py
 	python3.13 shuffle_dataset_and_merge.py
 	cd ..

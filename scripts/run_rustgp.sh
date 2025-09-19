@@ -6,7 +6,7 @@ fset=${3}	# comma-separated names of the functions to adopt
 trainSize=${4}	# number of training rows
 popSize=${5}	# population size
 numGen=${6}	# number of generations
-cores=${7}	# parallelize fitness evaluations on these cores
+configPath=${7}	# path to a config.toml file containing other arguments for the rustgp execution (e.g., cores)
 runId=${8}	# Run ID to log successful runs
 
 
@@ -44,7 +44,10 @@ log_success="results/ok_${runId}.txt"
 log_error="run_with_exceptions/error_${dataset}_${functionSet}_size${trainSize}_pop${popSize}_gen${numGen}_seed${seedIndex}.txt"
 
 # Run the GP experiment
-cargo run --release --features vectorized,float32 -- \
+target/release/rustgp \
+    --config ${configPath} \
+    --cache-size 250000 \
+    --generation-logging-step 500 \
     --no-progress \
     --output-type empty \
     --header \
@@ -57,17 +60,14 @@ cargo run --release --features vectorized,float32 -- \
     --fitness mse \
     --pop ${popSize} \
     --generations ${numGen} \
-    --cores ${cores} \
-    --cache-size 250000 \
     --seed ${actualSeed} \
     --csv-output ${output_csv} \
-    --generation-logging-step 500 \
     --csv-metrics population_size,best_fitness,training_fitness,validation_fitness,diversity,generation_time,cache_hit_ratio,best_individual \
     --val-metrics mse,mae,rsquared 2> "${log_error}"
 
 # Check if run succeeded
 if [[ $? -eq 0 ]]; then
-    echo "${dataset};${seedIndex};${fset};${trainSize};${popSize};${numGen};${cores};${runId}" >> "${log_success}"
+    echo "${dataset};${seedIndex};${fset};${trainSize};${popSize};${numGen};${configPath};${runId}" >> "${log_success}"
     rm -f "${log_error}" # remove error log if it was created but run succeeded
     echo "Run successful ✅"
 else
