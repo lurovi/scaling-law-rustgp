@@ -56,6 +56,11 @@ target/release/rustgp \
     --target ${target} \
     --range 0:${size} \
     --validation 500000:999999 \
+    --simplify \
+    --depth-wise-sampling \
+    --init-min-depth 1 \
+    --init-max-depth 4 \
+    --max-depth 6 \
     --fset ${fset} \
     --fitness mse \
     --pop ${popSize} \

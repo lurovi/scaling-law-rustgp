@@ -2,6 +2,9 @@
 /datasets/
 # Results folder
 /results/
+/analysis/img/
+/analysis/meta_models/
+/analysis/meta_datasets/
 # Utility folder for storing .JSON and .txt parameters files for the runs
 /params/
 # Errors folder
