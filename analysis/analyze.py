@@ -99,7 +99,7 @@ def load_single_results_file(dataset_name: str, fset: str, train_size: int, pop:
 # Aggregating results files together
 # =====================================
 
-def aggregate_results_files(dataset_names: list[str], fset_list: list[str], train_size_list: list[int], pop_list: list[int], gens_list: list[int], seed_indexes: List[int], persist: bool) -> dict:
+def aggregate_results_files(dataset_names: list[str], fset_list: list[str], train_size_list: list[int], pop_list: list[int], gens_list: list[int], seed_indexes: List[int], persist: bool, ignore_missing: bool) -> dict:
     # KEYS: dataset_name -> fset -> train_size -> pop -> gens -> metric -> list of values (one per seed)
     aggregated_results = {}
     metrics = ['train_rmse', 'test_rmse', 'test_mae', 'test_r2', 'diversity']
@@ -122,7 +122,8 @@ def aggregate_results_files(dataset_names: list[str], fset_list: list[str], trai
                                 for metric in metrics:
                                     aggregated_results[dataset_name][fset][train_size][pop][gens][metric].append(result[metric])
                             else:
-                                ok = False
+                                if not ignore_missing:
+                                    ok = False
     if ok and persist:
         with open('aggregated_results.json', 'w') as f:
             json.dump(aggregated_results, f, indent=4)
@@ -334,7 +335,7 @@ def train_meta_dataset_regressor(
 # Plots
 # =====================================
 
-def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, combined=False):
+def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed_ind, end_seed_ind, combined=False):
     data = data[dataset]
     pop_list = sorted(pop_list, reverse=True)
     gens_list = sorted(gens_list, reverse=False)
@@ -345,10 +346,10 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, combined=F
             for size in size_list:
                 for pop in pop_list:
                     for gens in gens_list:
-                        values = [val for val in data[fset][str(size)][str(pop)][str(gens)][metric] if val < 1e+100]
+                        values = [val for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1] if val < 1e+100]
                         if values:
                             temp.extend(values)
-    max_value = max(temp) * 2
+    max_value = max(temp) + float(np.percentile(temp, 1))
     
     plot_data = {metric: {} for metric in ['train_rmse', 'test_rmse']}
     all_values = []
@@ -359,7 +360,7 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, combined=F
                 plot_data[metric][fset][size] = [[float(np.nan) for j, gens in enumerate(gens_list)] for i, pop in enumerate(pop_list)]
                 for i, pop in enumerate(pop_list):
                     for j, gens in enumerate(gens_list):
-                        values = [val if val < 1e+100 else max_value for val in data[fset][str(size)][str(pop)][str(gens)][metric]]
+                        values = [val if val < 1e+100 else max_value for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1]]
                         # if not values:
                         #     plot_data[metric][fset][size][i][j] = float('nan')
                         #     continue
@@ -592,22 +593,19 @@ def main():
     persist = True
 
     dataset_names = ["1595_poker", "1191_BNG_pbc", "1196_BNG_pharynx"]
-    seed_indexes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    seed_indexes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     fset_list = ["sum,sub,mul,div", "sum,sub,mul,div,pow", "sum,sub,mul,div,sin,cos,log", "sum,sub,mul,div,square,cube,sqrt", "sum,sub,mul,div,tanh"]
-    #size_list = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
-    size_list = [50, 100, 500, 1000]
-    pop_list = [10, 20, 50, 100, 200, 500, 1000]
-    gens_list = [10, 20, 50, 100, 200, 500, 1000]
+    size_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+    pop_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+    gens_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 
-    #aggregated_results = aggregate_results_files(dataset_names, fset_list, size_list, pop_list, gens_list, seed_indexes, persist=persist)
+    aggregated_results = aggregate_results_files(dataset_names, fset_list, size_list, pop_list, gens_list, seed_indexes, persist=persist, ignore_missing=True)
 
     with open('aggregated_results.json', 'r') as f:
         data = json.load(f)
-    #quit()
+    quit()
     #for dataset in dataset_names:
-    #    vmin, vmax = heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, combined=False)
-    #for dataset in dataset_names:
-    #    vmin, vmax = heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, combined=True)
+    #    vmin, vmax = heatmap(data, dataset, fset_list, size_list=[50, 100, 500, 1000], pop_list=[10, 20, 50, 100, 200, 500, 1000], gens_list=[10, 20, 50, 100, 200, 500, 1000], start_seed_ind=0, end_seed_ind=19, combined=False)
     # make_colorbar(vmin=vmin, vmax=vmax)
     for dataset in dataset_names:
         df = build_dataset_from_aggregated_results(data, [dataset], "sum,sub,mul,div", (0, 19), compute_normalization_factor=True, title=f"meta_dataset_for_{dataset}")
