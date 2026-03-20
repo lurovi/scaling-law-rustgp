@@ -44,7 +44,7 @@ plt.rcParams.update({
 })
 
 
-# =====================================
+# =====================================p
 # Helper functions
 # =====================================
 
@@ -72,9 +72,10 @@ def load_single_results_file(dataset_name: str, fset: str, train_size: int, pop:
     file_path = f'../results/{dataset_name}/{fset}/size{train_size}_pop{pop}_gen{gens}_seed{seed_index}.csv'
     if not os.path.exists(file_path):
         print(f'File {file_path} does not exist.', file=sys.stderr)
-        with open('missing.txt', 'a+') as f:
-            f.write(f'{dataset_name};{seed_index};{fset.replace("_",",")};{train_size};{pop};{gens};params/config.toml;missing')
-            f.write('\n')
+        if (seed_index < 21 and train_size <= 1000 and pop <= 1000 and gens <= 1000) or (seed_index >= 21):
+            with open('missing.txt', 'a+') as f:
+                f.write(f'{dataset_name};{seed_index};{fset.replace("_",",")};{train_size};{pop};{gens};params/config.toml;missing')
+                f.write('\n')
         return {}
     data = pd.read_csv(file_path, delimiter=',')
     data = data.iloc[data.shape[0] - 1]
