@@ -5,6 +5,9 @@
 /analysis/img/
 /analysis/meta_models/
 /analysis/meta_datasets/
+/analysis/meta_model_benchmark_results.json
+/analysis/aggregated_results.json
+/analysis/all_results.csv
 # Utility folder for storing .JSON and .txt parameters files for the runs
 /params/
 # Errors folder
