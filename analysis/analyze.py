@@ -6,7 +6,7 @@ import os
 import random
 import joblib
 from pathlib import Path
-from pysr import PySRRegressor
+#from pysr import PySRRegressor
 from typing import Any, List, Tuple
 import matplotlib.colorbar as colorbar
 import matplotlib.colors as mcolors
@@ -41,7 +41,8 @@ preamble = r'''
             \newcommand{\pbcDataset}{\textsc{PBC}\xspace}
             \newcommand{\pharynxDataset}{\textsc{PHY}\xspace}
             \newcommand{\spearmanFootrule}{\texttt{SF}\xspace}
-
+            \newcommand{\logTenRMSE}{\ensuremath{\log_{10}(\text{RMSE})}\xspace}
+            
             '''
 plt.rcParams.update({
     "text.usetex": True, "font.family": "serif", "font.serif": "Computer Modern Roman",
@@ -874,7 +875,8 @@ def function_set_boxplot(csv_data_all_results: pd.DataFrame):
         "sum,sub,mul,div,square,cube,sqrt": r'\fsetId{4}',
         "sum,sub,mul,div,tanh": r'\fsetId{5}',
     }
-    train_df = csv_data_all_results[(csv_data_all_results['SeedIndex'] >= 1) & (csv_data_all_results['SeedIndex'] <= 20) & (csv_data_all_results['TrainSize'] <= 1000) & (csv_data_all_results['PopulationSize'] <= 1000) & (csv_data_all_results['Generations'] <= 1000)].copy()
+    #train_df = csv_data_all_results[(csv_data_all_results['SeedIndex'] >= 1) & (csv_data_all_results['SeedIndex'] <= 20) & (csv_data_all_results['TrainSize'] <= 1000) & (csv_data_all_results['PopulationSize'] <= 1000) & (csv_data_all_results['Generations'] <= 1000)].copy()
+    train_df = csv_data_all_results[(csv_data_all_results['SeedIndex'] >= 21) & (csv_data_all_results['SeedIndex'] <= 30)].copy()   
     # Drop SeedIndex
     train_df = train_df.drop(columns=['SeedIndex'])
     # Create a new column with the function set ID extracted from the Fset column
@@ -1003,6 +1005,8 @@ def function_set_boxplot_callback(boxplot_data: dict[str, pd.DataFrame], marked_
 
         increment_y = {"1196_BNG_pharynx": 100, "1191_BNG_pbc": 300, "1595_poker": 0.2}
 
+        increment_y_star = {"1196_BNG_pharynx": 50, "1191_BNG_pbc": 400, "1595_poker": 0.1}
+
         # Use positions (not just indices) so text is placed correctly even when labels are hidden
         for pos, model_label in zip(tick_positions, tick_labels):
             for key in marked_models[dataset]:
@@ -1011,7 +1015,7 @@ def function_set_boxplot_callback(boxplot_data: dict[str, pd.DataFrame], marked_
                     if holm_marked_models[dataset] == key:
                         ax[i, 0].text(
                             # put 1.5 instead of 0.5 in case of black box and sincrotrone to avoid overlapping with x-axis
-                            pos, star_y + increment_y.get(dataset), r"\textbf{$\dagger$}",
+                            pos, star_y + increment_y.get(dataset) + increment_y_star.get(dataset), r"\textbf{$\star$}",
                             ha='center', va='top', fontsize=25, color='black', clip_on=False
                         )
                         break
@@ -1027,7 +1031,7 @@ def function_set_boxplot_callback(boxplot_data: dict[str, pd.DataFrame], marked_
     
     
 
-def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed_ind, end_seed_ind, combined=False):
+def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed_ind, end_seed_ind, take_last_n_seeds=None, combined=False):
     data = data[dataset]
     pop_list = sorted(pop_list, reverse=True)
     gens_list = sorted(gens_list, reverse=False)
@@ -1038,9 +1042,13 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed
             for size in size_list:
                 for pop in pop_list:
                     for gens in gens_list:
-                        values = [val for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1] if val < 1e+100]
+                        if take_last_n_seeds is not None:
+                            values = [val for val in data[fset][str(size)][str(pop)][str(gens)][metric][-take_last_n_seeds:] if val < 1e+100]
+                        else:
+                            values = [val for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1] if val < 1e+100]
                         if values:
                             temp.extend(values)
+
     max_value = max(temp) + float(np.percentile(temp, 1))
     
     plot_data = {metric: {} for metric in ['train_rmse', 'test_rmse']}
@@ -1052,7 +1060,10 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed
                 plot_data[metric][fset][size] = [[float(np.nan) for j, gens in enumerate(gens_list)] for i, pop in enumerate(pop_list)]
                 for i, pop in enumerate(pop_list):
                     for j, gens in enumerate(gens_list):
-                        values = [val if val < 1e+100 else max_value for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1]]
+                        if take_last_n_seeds is not None:
+                            values = [val if val < 1e+100 else max_value for val in data[fset][str(size)][str(pop)][str(gens)][metric][-take_last_n_seeds:]]
+                        else:
+                            values = [val if val < 1e+100 else max_value for val in data[fset][str(size)][str(pop)][str(gens)][metric][start_seed_ind:end_seed_ind + 1]]
                         # if not values:
                         #     plot_data[metric][fset][size][i][j] = float('nan')
                         #     continue
@@ -1071,11 +1082,20 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed
         plt.cla()
         plt.close()
     else:
-        for metric in ['train_rmse', 'test_rmse']:
+        if len(fset_list) > 1:
+            for metric in ['train_rmse', 'test_rmse']:
+                plot = heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list, gens_list, vmin, vmax, combined=False)
+                
+                plot.savefig(f'img/heatmap_{dataset}_{metric}.png', dpi=800)
+                plot.savefig(f'img/heatmap_{dataset}_{metric}.pdf', dpi=800)
+                plt.clf()
+                plt.cla()
+                plt.close()
+        else:
             plot = heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list, gens_list, vmin, vmax, combined=False)
             
-            plot.savefig(f'img/heatmap_{dataset}_{metric}.png', dpi=800)
-            plot.savefig(f'img/heatmap_{dataset}_{metric}.pdf', dpi=800)
+            plot.savefig(f'img/heatmap_{dataset}_one_fset.png', dpi=800)
+            plot.savefig(f'img/heatmap_{dataset}_one_fset.pdf', dpi=800)
             plt.clf()
             plt.cla()
             plt.close()
@@ -1096,8 +1116,9 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
         "sum,sub,mul,div,square,cube,sqrt": r'\fsetId{4}',
         "sum,sub,mul,div,tanh": r'\fsetId{5}',
     }
-    n, m = len(fset_list), len(size_list)
-    fig = plt.figure(figsize=(12, 10), layout='constrained')
+    plot_both_train_test = len(fset_list) == 1
+    n, m = len(fset_list) if not plot_both_train_test else 2, len(size_list)
+    fig = plt.figure(figsize=(12, 10 if not plot_both_train_test else 5), layout='constrained')
     gs = fig.add_gridspec(n, m + 1, width_ratios=[1] * m + [0.05])
     
     ax = []
@@ -1118,7 +1139,8 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
     palette_name = 'turbo' 
     cmap = plt.get_cmap(palette_name)
     norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
-    
+
+    metrics = ['train_rmse', 'test_rmse']
     for i in range(n):
         for j in range(m):
             if combined:
@@ -1156,16 +1178,21 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
                 ax[i][j].set_ylim(n_rows, 0)
                 ax[i][j].set_aspect('equal')
             else:
-                # Standard single-metric heatmap
-                sns.heatmap(plot_data[metric][fset_list[i]][size_list[j]], ax=ax[i][j], vmin=vmin, vmax=vmax, cmap=palette_name, cbar=False, 
-                           linewidths=0.25, linecolor='gray', linestyle='--')
-            
+                if not plot_both_train_test:
+                    # Standard single-metric heatmap
+                    sns.heatmap(plot_data[metric][fset_list[i]][size_list[j]], ax=ax[i][j], vmin=vmin, vmax=vmax, cmap=palette_name, cbar=False, 
+                            linewidths=0.25, linecolor='gray', linestyle='--')
+                else:
+                    # If only one function set, plot both train and test heatmaps side by side
+                    sns.heatmap(plot_data[metrics[i]][fset_list[0]][size_list[j]], ax=ax[i][j], vmin=vmin, vmax=vmax, cmap=palette_name, cbar=False, 
+                            linewidths=0.25, linecolor='gray', linestyle='--')
+
             ax[i][j].tick_params(axis='both', which='both', bottom=False, top=False, left=False, right=False)
 
             if i == n - 1:
                 ax[i][j].set_xlabel('Generations', fontsize=14)
                 ax[i][j].set_xticks(np.arange(len(gens_list)) + 0.5)
-                ax[i][j].set_xticklabels(gens_list)
+                ax[i][j].set_xticklabels(gens_list, rotation=45, ha='right', fontsize=12)
                 if i == 0:
                     ax[i][j].set_title(f"Size {size_list[j]}", fontsize=16)
             else:
@@ -1178,14 +1205,17 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
             if j == 0:
                 ax[i][j].set_ylabel('Population', labelpad=10, fontsize=14)
                 ax[i][j].set_yticks(np.arange(len(pop_list)) + 0.5)
-                ax[i][j].set_yticklabels(pop_list, rotation=0)
+                ax[i][j].set_yticklabels(pop_list, rotation=0, fontsize=12)
             else:
                 # ax[i][j].grid(True, axis='both', which='major', color='gray', linestyle='--', linewidth=0.5)
                 ax[i][j].tick_params(labelleft=False)
                 ax[i][j].set_yticklabels([])
                 if j == m - 1:
                     # axttt = ax[i][j].twinx()
-                    ax[i][j].set_ylabel(fset_alias.get(fset_list[i], fset_list[i]), rotation=270, labelpad=14, fontsize=14)
+                    if not plot_both_train_test:
+                        ax[i][j].set_ylabel(fset_alias.get(fset_list[i], fset_list[i]), rotation=270, labelpad=14, fontsize=14)
+                    else:
+                        ax[i][j].set_ylabel(metrics[i].upper().replace('_', ' ').replace('RMSE', '').replace(' ', ''), rotation=270, labelpad=14, fontsize=14)
                     ax[i][j].yaxis.set_label_position("right")
                     ax[i][j].tick_params(labelleft=False)
                     ax[i][j].set_yticklabels([])
@@ -1200,7 +1230,10 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
     if combined:
         fig.suptitle(f"Heatmap of median RMSE (train=upper-right, test=lower-left) for {dataset_alias.get(dataset, dataset)}", fontsize=20)
     else:
-        fig.suptitle(f"Heatmap of median {metric.replace('_', ' ').replace('rmse', 'RMSE')} for {dataset_alias.get(dataset, dataset)}", fontsize=20)
+        if not plot_both_train_test:
+            fig.suptitle(f"Heatmap of median {metric.replace('_', ' ').replace('rmse', 'RMSE')} for {dataset_alias.get(dataset, dataset)}", fontsize=20)
+        else:
+            fig.suptitle(f"Heatmap of median RMSE for {dataset_alias.get(dataset, dataset)}", fontsize=20)
     return fig
 
 
@@ -1302,9 +1335,10 @@ def main():
     df = pd.read_csv('all_results.csv', delimiter=',', header=0)
     #separate_train_test_for_fset(df, "sum,sub,mul,div")
     
-    #for dataset in dataset_names:
-    #    vmin, vmax = heatmap(data, dataset, fset_list, size_list=[50, 100, 500, 1000], pop_list=[10, 20, 50, 100, 200, 500, 1000], gens_list=[10, 20, 50, 100, 200, 500, 1000], start_seed_ind=0, end_seed_ind=19, combined=False)
-    #function_set_boxplot(df)
+    for dataset in dataset_names:
+        vmin, vmax = heatmap(data, dataset, fset_list, size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
+        vmin, vmax = heatmap(data, dataset, [fset_list[0]], size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
+    function_set_boxplot(df)
     
     #train_and_evaluate_metamodel(fset_id=1, seed_index=1, val_ratio=0.2, scaler_type='none', model_type='pysr')
     #res = benchmark_metamodel_configurations(fset_id=1, num_repetitions=30, val_ratio=0.2)
@@ -1315,7 +1349,7 @@ def main():
     #    for logscaletarget in [False, True]:
     #        meta_models_spearman_boxplot('meta_model_benchmark_results.json', scaler_type=scaler_type, logscaletarget=logscaletarget)
 
-    print_meta_formula(seed_index=5, fset_id=1, model_type="linear", scaler="none", validation_fraction=0.2, logscaletarget=True)
+    #print_meta_formula(seed_index=5, fset_id=1, model_type="linear", scaler="none", validation_fraction=0.2, logscaletarget=True)
 
 
 if __name__ == "__main__":

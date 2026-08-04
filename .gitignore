@@ -3,6 +3,7 @@
 # Results folder
 /results/
 /analysis/img/
+/analysis/foutcome/
 /analysis/meta_models/
 /analysis/meta_model_benchmark_results.json
 # Utility folder for storing .JSON and .txt parameters files for the runs
