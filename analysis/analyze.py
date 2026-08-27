@@ -1067,7 +1067,10 @@ def heatmap(data, dataset, fset_list, size_list, pop_list, gens_list, start_seed
                         # if not values:
                         #     plot_data[metric][fset][size][i][j] = float('nan')
                         #     continue
-                        med = math.log10(statistics.median(values))
+                        raw_med = statistics.median(values)
+                        if raw_med < 1e-100:
+                            raw_med = 1e-100
+                        med = math.log10(raw_med)
                         all_values.append(med)
                         plot_data[metric][fset][size][i][j] = med
                 plot_data[metric][fset][size] = np.array(plot_data[metric][fset][size])
@@ -1336,8 +1339,8 @@ def main():
     #separate_train_test_for_fset(df, "sum,sub,mul,div")
     
     for dataset in dataset_names:
-        vmin, vmax = heatmap(data, dataset, fset_list, size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
-        vmin, vmax = heatmap(data, dataset, [fset_list[0]], size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
+        vmin, vmax = heatmap(data, dataset, fset_list, size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 20, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 20, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
+        vmin, vmax = heatmap(data, dataset, [fset_list[0]], size_list=[50, 100, 500, 1000, 5000], pop_list=[10, 20, 50, 100, 200, 500, 1000, 2000, 5000], gens_list=[10, 20, 50, 100, 200, 500, 1000, 2000, 5000], start_seed_ind=20, end_seed_ind=29, take_last_n_seeds=10, combined=False)
     function_set_boxplot(df)
     
     #train_and_evaluate_metamodel(fset_id=1, seed_index=1, val_ratio=0.2, scaler_type='none', model_type='pysr')
