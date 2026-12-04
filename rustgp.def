@@ -59,6 +59,30 @@ From: ubuntu:22.04
 	gzip -d ../datasets/1595_poker/1595_poker.tsv.gz
 	mv ../datasets/1595_poker/1595_poker.tsv  ../datasets/
 	rm -rf ../datasets/1595_poker
+
+	gzip -d ../datasets/215_2dplanes/215_2dplanes.tsv.gz
+	mv ../datasets/215_2dplanes/215_2dplanes.tsv  ../datasets/
+	rm -rf ../datasets/215_2dplanes
+
+	gzip -d ../datasets/344_mv/344_mv.tsv.gz
+	mv ../datasets/344_mv/344_mv.tsv  ../datasets/
+	rm -rf ../datasets/344_mv
+
+	gzip -d ../datasets/564_fried/564_fried.tsv.gz
+	mv ../datasets/564_fried/564_fried.tsv  ../datasets/
+	rm -rf ../datasets/564_fried
+
+	gzip -d ../datasets/1193_BNG_lowbwt/1193_BNG_lowbwt.tsv.gz
+	mv ../datasets/1193_BNG_lowbwt/1193_BNG_lowbwt.tsv  ../datasets/
+	rm -rf ../datasets/1193_BNG_lowbwt
+
+	gzip -d ../datasets/537_houses/537_houses.tsv.gz
+	mv ../datasets/537_houses/537_houses.tsv  ../datasets/
+	rm -rf ../datasets/537_houses
+
+	gzip -d ../datasets/1199_BNG_echoMonths/1199_BNG_echoMonths.tsv.gz
+	mv ../datasets/1199_BNG_echoMonths/1199_BNG_echoMonths.tsv  ../datasets/
+	rm -rf ../datasets/1199_BNG_echoMonths
 	
 	python3.13 split_dataset.py
 	python3.13 shuffle_dataset_and_merge.py

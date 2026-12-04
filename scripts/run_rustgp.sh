@@ -23,12 +23,39 @@ functionSet=${fset//,/_}
 if [[ "$dataset" == "1595_poker" ]]; then
     variables=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24
     target=25
+    validationRange=500000:999999
 elif [[ "$dataset" == "1191_BNG_pbc" ]]; then
     variables=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22
     target=23
+    validationRange=500000:999999
 elif [[ "$dataset" == "1196_BNG_pharynx" ]]; then
     variables=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19
     target=20
+    validationRange=500000:999999
+elif [[ "$dataset" == "215_2dplanes" ]]; then
+    variables=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28
+    target=29
+    validationRange=30768:40767
+elif [[ "$dataset" == "344_mv" ]]; then
+    variables=0,1,2,3,4,5,6,7,8,9,10,11
+    target=12
+    validationRange=30768:40767
+elif [[ "$dataset" == "564_fried" ]]; then
+    variables=0,1,2,3,4,5,6,7,8,9
+    target=10
+    validationRange=30768:40767
+elif [[ "$dataset" == "1193_BNG_lowbwt" ]]; then
+    variables=0,1,2,3,4,5,6,7,8,9,10,11,12,13
+    target=14
+    validationRange=21104:31103
+elif [[ "$dataset" == "537_houses" ]]; then
+    variables=0,1,2,3,4,5,6,7
+    target=8
+    validationRange=10640:20639
+elif [[ "$dataset" == "1199_BNG_echoMonths" ]]; then
+    variables=0,1,2,3,4,5,6,7,8
+    target=9
+    validationRange=7496:17495
 else
     echo "Error: unknown dataset '$dataset'"
     exit 1
@@ -55,7 +82,7 @@ target/release/rustgp \
     --variables ${variables} \
     --target ${target} \
     --range 0:${size} \
-    --validation 500000:999999 \
+    --validation ${validationRange} \
     --simplify \
     --depth-wise-sampling \
     --init-min-depth 1 \

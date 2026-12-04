@@ -76,6 +76,12 @@ preamble = r'''
             \newcommand{\pokerDataset}{\textsc{PKR}\xspace}
             \newcommand{\pbcDataset}{\textsc{PBC}\xspace}
             \newcommand{\pharynxDataset}{\textsc{PHY}\xspace}
+            \newcommand{\planesDataset}{\textsc{PLN}\xspace}
+            \newcommand{\mvDataset}{\textsc{MV}\xspace}
+            \newcommand{\friedDataset}{\textsc{FRD}\xspace}
+            \newcommand{\lowbwtDataset}{\textsc{LBW}\xspace}
+            \newcommand{\housesDataset}{\textsc{HOU}\xspace}
+            \newcommand{\echoMonthsDataset}{\textsc{ECM}\xspace}
             \newcommand{\spearmanFootrule}{\texttt{SF}\xspace}
             \newcommand{\logTenRMSE}{\ensuremath{\log_{10}(\text{RMSE})}\xspace}
 
@@ -94,14 +100,29 @@ RANDOM_SEEDS = [83811, 14593, 3279, 97197, 36049, 32099, 29257, 18290, 96531, 13
 
 HP_COLS = ["TrainSize", "PopulationSize", "Generations"]
 
+HP_COLS_ALIASES = {
+    "TrainSize": "Size",
+    "PopulationSize": "Population",
+    "Generations": "Generations"
+}
+
 DPI = 800
 EXT = '.pdf'
 
 DATASET_ALIASES = {
-    "1191_BNG_pbc": r"\pbcDataset",
-    "1196_BNG_pharynx": r"\pharynxDataset",
-    "1595_poker": r"\pokerDataset",
+    "1595_poker": r'\pokerDataset',
+    "1191_BNG_pbc": r'\pbcDataset',
+    "1196_BNG_pharynx": r'\pharynxDataset',
+    "215_2dplanes": r'\planesDataset',
+    "344_mv": r'\mvDataset',
+    "564_fried": r'\friedDataset',
+    "1193_BNG_lowbwt": r'\lowbwtDataset',
+    "537_houses": r'\housesDataset',
+    "1199_BNG_echoMonths": r'\echoMonthsDataset'
 }
+
+MAIN_DATASETS = ["1595_poker", "1191_BNG_pbc", "1196_BNG_pharynx"]
+EXTRA_DATASETS = ["215_2dplanes", "344_mv", "564_fried", "1193_BNG_lowbwt", "537_houses", "1199_BNG_echoMonths"]
 
 # --------------------------------------------------------------------------- #
 # 1. Loading & aggregation
@@ -1060,7 +1081,7 @@ def analyze_one_meta_dataset(agg: pd.DataFrame, label: str) -> Dict[str, pd.Data
     return {"anova": anova_all, "shapley": shapley_all}
 
 
-def compare_importance_rankings(shapley_tables: Dict[str, pd.DataFrame], meta_labels_to_exclude: List[str] = None, meta_labels_to_rename: Dict[str, str] = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def compare_importance_rankings(shapley_tables: Dict[str, pd.DataFrame], use_extra_reg_datasets: bool, meta_labels_to_exclude: List[str] = None, meta_labels_to_rename: Dict[str, str] = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Given {label: shapley_df} for several independently-analyzed meta-datasets,
     build a (regression_dataset, hyperparameter) x meta_dataset importance matrix,
     plus pairwise Spearman rank correlations of hyperparameter importance between
@@ -1077,6 +1098,12 @@ def compare_importance_rankings(shapley_tables: Dict[str, pd.DataFrame], meta_la
     # drop rows concerning meta-datasets that were excluded
     if meta_labels_to_exclude:
         all_shap = all_shap[~all_shap["meta_dataset"].isin(meta_labels_to_exclude)]
+    
+    # filter regression_dataset for the ones only in MAIN_DATASETS
+    if not use_extra_reg_datasets:
+        all_shap = all_shap[all_shap["regression_dataset"].isin(MAIN_DATASETS)]
+    else:
+        all_shap = all_shap[all_shap["regression_dataset"].isin(EXTRA_DATASETS)]
     # rename meta_dataset column to match the keys in shapley_tables
     all_shap["meta_dataset"] = all_shap["meta_dataset"].map(lambda x: meta_labels_to_rename.get(x, x) if meta_labels_to_rename else x)
     pivot = all_shap.pivot_table(
@@ -1120,6 +1147,16 @@ _HP_DISPLAY_PAIRS = {
     "TrainSize:Generations": "Size × Generations",
     "PopulationSize:Generations": "Population × Generations",
     "TrainSize:PopulationSize:Generations": "Size × Population × Generations",
+}
+
+_HP_DISPLAY_PAIRS_ABBREVIATED = {
+    "TrainSize": "S",
+    "PopulationSize": "P",
+    "Generations": "G",
+    "TrainSize:PopulationSize": "S × P",
+    "TrainSize:Generations": "S × G",
+    "PopulationSize:Generations": "P × G",
+    "TrainSize:PopulationSize:Generations": "S × P × G",
 }
 
 _HP_PAIRS = [
@@ -1834,6 +1871,7 @@ def plot_importance_barchart_grid(
     anova_df_all: pd.DataFrame,
     meta_labels: list[str],
     dataset_names: list[str],
+    title_suffix: str,
     outdir: Path,
     meta_labels_to_exclude: list[str],
     meta_labels_to_rename: dict[str, str],
@@ -1858,11 +1896,11 @@ def plot_importance_barchart_grid(
         # also rename in df_all
         anova_df_all["meta_dataset"] = anova_df_all["meta_dataset"].map(meta_labels_to_rename).fillna(anova_df_all["meta_dataset"])
 
-    fig, axes = plt.subplots(len(meta_labels), len(dataset_names), figsize=(len(dataset_names) * 5, len(meta_labels) * 4), sharey=False)
+    fig, axes = plt.subplots(len(meta_labels), len(dataset_names), figsize=(len(dataset_names) * 6, len(meta_labels) * 4), sharey=False)
 
     # rename the HP_COLS to more readable names for the plot using HP_DISPLAY
     anova_df_all = anova_df_all.copy()
-    anova_df_all["term"] = anova_df_all["term"].map(_HP_DISPLAY_PAIRS)
+    anova_df_all["term"] = anova_df_all["term"].map(_HP_DISPLAY_PAIRS_ABBREVIATED)
 
     for i, meta_label in enumerate(meta_labels):
         for j, dataset_name in enumerate(dataset_names):
@@ -1890,7 +1928,7 @@ def plot_importance_barchart_grid(
                 ax.text(
                     row["importance"] + 0.005, k,
                     f"{row['importance']:.3f}",
-                    va="center", fontsize=8,
+                    va="center", fontsize=16, weight="bold"
                 )
 
             # Grid and ticks
@@ -1900,14 +1938,25 @@ def plot_importance_barchart_grid(
             ax.set_xlim(0, 1.1)
             ax.set_xticks(np.arange(0, 1.2, 0.2))
             if i == len(meta_labels) - 1:
-                ax.set_xlabel("Fraction of total Squared Sum (SS)")
+                ax.set_xlabel("Fraction of total Squared Sum (SS)", fontsize=20)
             else:
                 ax.set_xlabel("")
                 ax.set_xticklabels([])
+
+            # increase fontsize of x-ticks
+            ax.tick_params(axis='x', labelsize=16)
+            # increase fontsize of y-ticks
+            ax.tick_params(axis='y', labelsize=20)
+            # increase fontsize of x-tick labels
+            ax.set_xticklabels(ax.get_xticklabels(), fontsize=16)
+            # increase fontsize of y-tick labels
+            ax.set_yticklabels(ax.get_yticklabels(), fontsize=20)
+
+
             if i == 0:
-                ax.set_title(f"{DATASET_ALIASES.get(dataset_name, dataset_name)}", fontsize=9)
+                ax.set_title(f"{DATASET_ALIASES.get(dataset_name, dataset_name)}", fontsize=20)
             if j == len(dataset_names) - 1:
-                ax.annotate(meta_label.upper(), xy=(1.05, 0.5), xycoords='axes fraction', fontsize=10, ha='left', va='center', rotation=270)
+                ax.annotate(meta_label.upper(), xy=(1.05, 0.5), xycoords='axes fraction', fontsize=20, ha='left', va='center', rotation=270)
 
     # Legend for colours
     from matplotlib.patches import Patch
@@ -1919,9 +1968,9 @@ def plot_importance_barchart_grid(
 
 
     plt.tight_layout()
-    fig.legend(handles=legend_elements, fontsize=12, loc='upper center',
+    fig.legend(handles=legend_elements, fontsize=24, loc='upper center',
                bbox_to_anchor=(0.5, 0), ncol=3, bbox_transform=fig.transFigure)
-    out = outdir / f"importance_barchart_grid{EXT}"
+    out = outdir / f"importance_barchart_grid{title_suffix}{EXT}"
     plt.savefig(out, dpi=DPI, bbox_inches='tight')
     plt.close(fig)
     return out
@@ -2250,6 +2299,7 @@ def plot_importance_summary(
 
 def plot_cross_meta_heatmap(
     pivot: pd.DataFrame,
+    title_suffix: str,
     outdir: Path,
     meta_labels: List[str],
     meta_labels_to_exclude: List[str] = None,
@@ -2316,7 +2366,7 @@ def plot_cross_meta_heatmap(
                 )
 
     plt.tight_layout()
-    out = outdir / ("cross_meta_importance_heatmap" + EXT)
+    out = outdir / ("cross_meta_importance_heatmap" + title_suffix + EXT)
     plt.savefig(out, dpi=DPI)
     plt.close(fig)
     return out
@@ -2356,6 +2406,7 @@ def prepare_dataset_prior_to_spearmans_rank_correlation(data: pd.DataFrame):
 
 def compute_spearman_rank_correlation_heatmap_among_meta_datasets(
     meta_datasets: Dict[str, pd.DataFrame],
+    use_extra_reg_datasets: bool,
     outdir: Path,
     meta_labels_to_exclude: List[str] = None,
     meta_labels_to_rename: Dict[str, str] = None
@@ -2385,6 +2436,12 @@ def compute_spearman_rank_correlation_heatmap_among_meta_datasets(
     for label, df in meta_datasets.items():
         # We need to merge on the hyperparameters and the regression dataset
         df_subset = df[['Dataset', 'TrainSize', 'PopulationSize', 'Generations', 'TestRMSE']].copy()
+        if not use_extra_reg_datasets:
+            # filter df_subset only for the MAIN_DATASETS
+            df_subset = df_subset[df_subset['Dataset'].isin(MAIN_DATASETS)]
+        else:
+            # filter df_subset only for the EXTRA_DATASETS
+            df_subset = df_subset[df_subset['Dataset'].isin(EXTRA_DATASETS)]
         df_subset = prepare_dataset_prior_to_spearmans_rank_correlation(df_subset)
         # group by the three hyperparameters ONLY, and take the median of TestRMSE across BOTH regression datasets and repetitions, so that we have a single TestRMSE value for each combination of hyperparameters
         df_subset = df_subset.groupby(['TrainSize', 'PopulationSize', 'Generations'], as_index=False)['TestRMSE'].median()
@@ -2424,7 +2481,7 @@ def compute_spearman_rank_correlation_heatmap_among_meta_datasets(
             ax.text(j, i, f"{val:.2f}", ha="center", va="center", fontsize=24, color=text_color, fontweight="bold")
 
     plt.tight_layout()
-    out = outdir / ("spearman_rank_correlation_performance_heatmap_among_meta_datasets" + EXT)
+    out = outdir / ("spearman_rank_correlation_performance_heatmap_among_meta_datasets" + ("_extra_reg_data" if use_extra_reg_datasets else "") + EXT)
     plt.savefig(out, dpi=DPI)
     plt.close(fig)
     return out
@@ -2548,6 +2605,100 @@ def check_gp_systems_performance_to_boxplot(
         
     
 
+def check_single_hyperparameter_value_performance_to_boxplot(
+        meta_datasets: Dict[str, pd.DataFrame],
+        meta_labels: list[str],
+        dataset_names: list[str],
+        hp_values: list[int],
+        palette_meta_datasets: dict[str, str],
+        outdir: Path,
+        meta_labels_to_exclude: List[str],
+        meta_labels_to_rename: dict[str, str]
+    ) -> None:
+
+    """
+    This function checks the impact of the single hyperparameter values for the specified GP systems on the provided regression datasets by generating boxplots for each hyperparameter value, meta-dataset, and regression dataset combination.
+    In particular, we have three columns for the three hyperparameters (train_size, pop_size, num_generations) and one row per regression dataset. Each subplot is therefore a collection of boxplots, on the x-axis we have the different values
+    for the given hyperparameter for that column, and for each x value we have several boxes, one for each GP system/meta-dataset, the y is the TestRMSE, and the values within each box are all the TestRMSE values for that (meta-dataset, regression dataset) pair obtained by all the runs where the hyperpamater value of that column is set to the x value.
+    The boxplots are saved in the specified output directory.
+    """
+
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    # exlucde meta-datasets if specified
+    if meta_labels_to_exclude:
+        meta_labels = [label for label in meta_labels if label not in meta_labels_to_exclude]
+        # also exclude from meta_datasets
+        meta_datasets = {k: v for k, v in meta_datasets.items() if k not in meta_labels_to_exclude}
+        
+    # rename meta-datasets if specified
+    if meta_labels_to_rename:
+        meta_labels = [meta_labels_to_rename.get(label, label) for label in meta_labels]
+        # also rename in meta_datasets
+        meta_datasets = {meta_labels_to_rename.get(k, k): v for k, v in meta_datasets.items()}
+
+    all_values = {(hp, dataset): {hp: [], "RMSE": [], "GP System": []} for hp in HP_COLS for dataset in dataset_names}
+    for hp in HP_COLS:
+        for dataset in dataset_names:
+            for meta_label in meta_labels:
+                df = meta_datasets[meta_label]
+                # filter df for the specified regression dataset
+                df_filtered = df[(df["Dataset"] == dataset)]
+                # group the df_filtered by the provided hp
+                df_grouped = df_filtered.groupby(hp)
+                for hp_val in hp_values:
+                    # filter the grouped dataframe by the hp_val for hp and get the list of TestRMSE
+                    test_rmse_list = np.log10(df_grouped.get_group(hp_val)["TestRMSE"].tolist())
+                    all_values[(hp, dataset)][hp].extend([hp_val] * len(test_rmse_list))
+                    all_values[(hp, dataset)]["RMSE"].extend(test_rmse_list)
+                    all_values[(hp, dataset)]["GP System"].extend([meta_label] * len(test_rmse_list))
+
+    # DRAW THE PLOT
+
+    n, m = len(dataset_names), len(HP_COLS)
+    fig, axes = plt.subplots(nrows=n, ncols=m, figsize=(m * 3, n * 3), layout='constrained', squeeze=False)
+
+    for i, dataset_name in enumerate(dataset_names):
+        for j, hp in enumerate(HP_COLS):
+            df = pd.DataFrame(all_values[(hp, dataset_name)])
+            ax = axes[i][j]
+            # Grid and ticks
+            ax.grid(True, axis='both', which='major', color='gray', linestyle='--', linewidth=0.5, alpha=0.1)
+            ax.tick_params(axis='both', which='both', reset=False, bottom=False, top=False, left=False, right=False)
+            #use seaborn boxplot with palette
+            ggg = sns.boxplot(x=hp, y="RMSE", hue="GP System", data=df, ax=ax, palette=palette_meta_datasets, showfliers=False, hue_order=meta_labels, legend=False)
+
+            if i == len(dataset_names) - 1:
+                ax.set_xlabel(HP_COLS_ALIASES.get(hp, hp), fontsize=18)
+            else:
+                ax.set_xlabel("")
+                ax.set_xticklabels([])
+
+            if j == 0:
+                ax.set_ylabel(r'$\log_{10}(\text{RMSE})$', fontsize=18, labelpad=10)
+            else:
+                ax.set_ylabel("")
+
+            if j == len(HP_COLS) - 1:
+                ax.annotate(f"{DATASET_ALIASES.get(dataset_name, dataset_name)}", xy=(1.0, 0.5), xycoords='axes fraction', fontsize=18, ha='left', va='center', rotation=270)
+
+
+    # Legend for colours
+    from matplotlib.patches import Patch
+    legend_elements = [Patch(facecolor=palette_meta_datasets[palette], label=palette.upper()) for palette in palette_meta_datasets]
+
+    plt.tight_layout()
+    fig.legend(handles=legend_elements, fontsize=12, loc='upper center',
+               bbox_to_anchor=(0.5, 0), ncol=3, bbox_transform=fig.transFigure)
+    
+
+    out = outdir / f"gp_hyperparam_values_grouped_performance{EXT}"
+    plt.savefig(out, dpi=DPI, bbox_inches='tight')
+    plt.close(fig)
+    return out
+
+
 # FANOVA PLOTS
 
 def generate_fanova_plots(
@@ -2555,6 +2706,7 @@ def generate_fanova_plots(
     anova_results: Dict[str, pd.DataFrame],
     shapley_results: Dict[str, pd.DataFrame],
     pivot: pd.DataFrame,
+    pivot_extra_reg_data: pd.DataFrame,
     outdir: Path,
 ) -> None:
     """Generate all fANOVA-style plots and save them under *outdir/fanova_plots/*.
@@ -2598,7 +2750,8 @@ def generate_fanova_plots(
         #    plot_importance_summary(shap_df, label, subdir)
 
     plots_root.mkdir(parents=True, exist_ok=True)
-    plot_cross_meta_heatmap(pivot, plots_root, list(meta_datasets.keys()), meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
+    plot_cross_meta_heatmap(pivot, "", plots_root, list(meta_datasets.keys()), meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
+    plot_cross_meta_heatmap(pivot_extra_reg_data, "_extra_reg_data", plots_root, list(meta_datasets.keys()), meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
 
     # build df_all for grid plots
     df_all = {"regression_dataset": [], "meta_dataset": [], "TrainSize": [], "PopulationSize": [], "Generations": [], "TestRMSE": []}
@@ -2617,7 +2770,7 @@ def generate_fanova_plots(
     plot_hierarchical_similarity_barchart_grid(
         pd.DataFrame(anova_df_all),
         list(meta_datasets.keys()),
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root,
         meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
     )
@@ -2626,7 +2779,7 @@ def generate_fanova_plots(
     plot_marginals_grid_rows_meta_datasets_cols_dataset_hp_pairs(
         df_all,
         list(meta_datasets.keys()),
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root,
         meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
     )
@@ -2634,7 +2787,7 @@ def generate_fanova_plots(
     plot_marginals_grid_rows_meta_datasets_cols_dataset_hp_pairs_only_one_meta_label(
         df_all,
         "main",
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root
     )
 
@@ -2642,7 +2795,7 @@ def generate_fanova_plots(
     plot_pairwise_marginals_grid_rows_meta_datasets_cols_dataset_hp_pairs(
         df_all,
         list(meta_datasets.keys()),
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root,
         meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
     )
@@ -2650,7 +2803,7 @@ def generate_fanova_plots(
     plot_pairwise_marginals_grid_rows_meta_datasets_cols_dataset_hp_pairs_only_one_meta_label(
         df_all,
         "main",
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root
     )
 
@@ -2658,7 +2811,18 @@ def generate_fanova_plots(
     plot_importance_barchart_grid(
         pd.DataFrame(anova_df_all),
         list(meta_datasets.keys()),
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
+        "",
+        plots_root,
+        meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
+    )
+
+    # Plot the grid of importance bar charts for all meta-datasets and the extra regression datasets
+    plot_importance_barchart_grid(
+        pd.DataFrame(anova_df_all),
+        list(meta_datasets.keys()),
+        EXTRA_DATASETS,
+        "_extra_reg_data",
         plots_root,
         meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
     )
@@ -2683,7 +2847,7 @@ def generate_fanova_plots(
         True,
         pd.DataFrame(anova_df_all),
         "main",
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root
     )
     plot_importance_barchart_grid_only_one_meta_label(
@@ -2692,7 +2856,7 @@ def generate_fanova_plots(
         False,
         pd.DataFrame(anova_df_all),
         "main",
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         plots_root
     )
 
@@ -3157,9 +3321,14 @@ def main():
         res["shapley"].to_csv(outdir / f"shapley_{label}.csv", index=False)
 
     # Cross-meta-dataset comparison.
-    pivot, corr_df = compare_importance_rankings(shapley_results, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
+    pivot, corr_df = compare_importance_rankings(shapley_results, use_extra_reg_datasets=False, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
     pivot.to_csv(outdir / "shapley_importance_comparison_matrix.csv")
     corr_df.to_csv(outdir / "shapley_ranking_spearman_correlations.csv", index=False)
+
+    # Cross-meta-dataset comparison.
+    pivot_extra_reg_data, corr_df_extra_reg_data = compare_importance_rankings(shapley_results, use_extra_reg_datasets=True, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'})
+    pivot_extra_reg_data.to_csv(outdir / "shapley_importance_comparison_matrix_extra_reg_data.csv")
+    corr_df_extra_reg_data.to_csv(outdir / "shapley_ranking_spearman_correlations_extra_reg_data.csv", index=False)
 
     print("\n=== Shapley importance comparison matrix (rows=regression_dataset x hyperparameter, cols=meta_dataset) ===")
     print(pivot)
@@ -3169,7 +3338,7 @@ def main():
     check_gp_systems_performance_to_boxplot(
         meta_datasets,
         list(meta_datasets.keys()),
-        list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+        MAIN_DATASETS,
         500,
         500,
         500,
@@ -3178,13 +3347,27 @@ def main():
         meta_labels_to_rename={'small main': 'rustgp'}
     )
 
+    check_single_hyperparameter_value_performance_to_boxplot(
+        {mm: meta_datasets[mm] for mm in ['gsgp', 'slim']},
+        ['gsgp', 'slim'],
+        MAIN_DATASETS,
+        [50, 100, 200, 500],
+        {'gsgp': "#6B4FDE", 'slim': "#E4303F"},
+        outdir,
+        meta_labels_to_exclude=['main'],
+        meta_labels_to_rename={'small main': 'rustgp'}
+    ) 
+
     compute_spearman_rank_correlation_heatmap_among_meta_datasets(
-        meta_datasets, outdir, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
+        meta_datasets, use_extra_reg_datasets=False, outdir=outdir, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
+    )
+    compute_spearman_rank_correlation_heatmap_among_meta_datasets(
+        meta_datasets, use_extra_reg_datasets=True, outdir=outdir, meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
     )
 
     # fANOVA-style plots (always generated).
     print("\nGenerating fANOVA plots...")
-    generate_fanova_plots(meta_datasets, anova_results, shapley_results, pivot, outdir)
+    generate_fanova_plots(meta_datasets, anova_results, shapley_results, pivot, pivot_extra_reg_data, outdir)
 
     # Optional fANOVA library reference validation.
     if args.fanova_lib_validation:
@@ -3214,7 +3397,7 @@ def main():
         plot_scatter_shap_dependence_grid_plot(
             shap_values_dict,
             list(meta_datasets.keys()),
-            list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+            MAIN_DATASETS,
             outdir,
             meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
         )
@@ -3222,14 +3405,14 @@ def main():
         plot_scatter_shap_dependence_grid_plot_only_one_meta_label(
             shap_values_dict,
             "main",
-            list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+            MAIN_DATASETS,
             outdir
         )
 
         plot_scatter_shap_dependence_grid_plot_pairs(
             shap_values_dict,
             list(meta_datasets.keys()),
-            list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+            MAIN_DATASETS,
             outdir,
             meta_labels_to_exclude=['main'], meta_labels_to_rename={'small main': 'rustgp'}
         )
@@ -3237,7 +3420,7 @@ def main():
         plot_scatter_shap_dependence_grid_plot_pairs_only_one_meta_label(
             shap_values_dict,
             "main",
-            list(meta_datasets.values())[0]["Dataset"].unique().tolist(),
+            MAIN_DATASETS,
             outdir
         )
 

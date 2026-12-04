@@ -7,9 +7,17 @@ with open('random_seeds.txt', 'r') as f:
     all_actual_seeds = [int(curr_actual_seed_as_str.strip()) for curr_actual_seed_as_str in f.readlines()]
 
 # === User settings ===
-l = [("../datasets/1191_BNG_pbc_train.csv", "1191_BNG_pbc"),
-     ("../datasets/1196_BNG_pharynx_train.csv", "1196_BNG_pharynx"),
-     ("../datasets/1595_poker_train.csv", "1595_poker")]
+l = [
+    ("../datasets/1191_BNG_pbc_train.csv", "1191_BNG_pbc"),
+    ("../datasets/1196_BNG_pharynx_train.csv", "1196_BNG_pharynx"),
+    ("../datasets/1595_poker_train.csv", "1595_poker"),
+    ("../datasets/215_2dplanes_train.csv", "215_2dplanes"),
+    ("../datasets/344_mv_train.csv", "344_mv"),
+    ("../datasets/564_fried_train.csv", "564_fried"),
+    ("../datasets/1193_BNG_lowbwt_train.csv", "1193_BNG_lowbwt"),
+    ("../datasets/537_houses_train.csv", "537_houses"),
+    ("../datasets/1199_BNG_echoMonths_train.csv", "1199_BNG_echoMonths")
+]
 # =============================================================================================
 seeds = all_actual_seeds[:30]  # list of random seeds
 

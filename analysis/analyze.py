@@ -40,9 +40,15 @@ preamble = r'''
             \newcommand{\pokerDataset}{\textsc{PKR}\xspace}
             \newcommand{\pbcDataset}{\textsc{PBC}\xspace}
             \newcommand{\pharynxDataset}{\textsc{PHY}\xspace}
+            \newcommand{\planesDataset}{\textsc{PLN}\xspace}
+            \newcommand{\mvDataset}{\textsc{MV}\xspace}
+            \newcommand{\friedDataset}{\textsc{FRD}\xspace}
+            \newcommand{\lowbwtDataset}{\textsc{LBW}\xspace}
+            \newcommand{\housesDataset}{\textsc{HOU}\xspace}
+            \newcommand{\echoMonthsDataset}{\textsc{ECM}\xspace}
             \newcommand{\spearmanFootrule}{\texttt{SF}\xspace}
             \newcommand{\logTenRMSE}{\ensuremath{\log_{10}(\text{RMSE})}\xspace}
-            
+
             '''
 plt.rcParams.update({
     "text.usetex": True, "font.family": "serif", "font.serif": "Computer Modern Roman",
@@ -202,26 +208,36 @@ def load_single_results_file(dataset_name: str, fset: str, train_size: int, pop:
 # =====================================
 
 def aggregate_results_files(dataset_names: list[str], fset_list: list[str], train_size_list: list[int], pop_list: list[int], gens_list: list[int], seed_indexes: List[int], persist: bool, ignore_missing: bool) -> dict:
+    return add_to_aggregate_results_files(dict(), dataset_names, fset_list, train_size_list, pop_list, gens_list, seed_indexes, persist=persist, ignore_missing=ignore_missing)
+
+
+def add_to_aggregate_results_files(aggregated_results: dict, dataset_names: list[str], fset_list: list[str], train_size_list: list[int], pop_list: list[int], gens_list: list[int], seed_indexes: List[int], persist: bool, ignore_missing: bool) -> dict:
     # KEYS: dataset_name -> fset -> train_size -> pop -> gens -> metric -> list of values (one per seed)
-    aggregated_results = {}
     metrics = ['train_rmse', 'test_rmse', 'test_mae', 'test_r2', 'diversity']
     ok = True
     for dataset_name in dataset_names:
-        aggregated_results[dataset_name] = {}
+        if dataset_name not in aggregated_results:
+            aggregated_results[dataset_name] = {}
         print(dataset_name)
         for fset in fset_list:
             print(f'  {fset}')
-            aggregated_results[dataset_name][fset] = {}
+            if fset not in aggregated_results[dataset_name]:
+                aggregated_results[dataset_name][fset] = {}
             for train_size in train_size_list:
-                aggregated_results[dataset_name][fset][train_size] = {}
+                if train_size not in aggregated_results[dataset_name][fset]:
+                    aggregated_results[dataset_name][fset][train_size] = {}
                 for pop in pop_list:
-                    aggregated_results[dataset_name][fset][train_size][pop] = {}
+                    if pop not in aggregated_results[dataset_name][fset][train_size]:
+                        aggregated_results[dataset_name][fset][train_size][pop] = {}
                     for gens in gens_list:
-                        aggregated_results[dataset_name][fset][train_size][pop][gens] = {metric: [] for metric in metrics}
+                        if gens not in aggregated_results[dataset_name][fset][train_size][pop]:
+                            aggregated_results[dataset_name][fset][train_size][pop][gens] = {}
                         for seed_index in seed_indexes:
                             result = load_single_results_file(dataset_name, fset, train_size, pop, gens, seed_index)
                             if result:
                                 for metric in metrics:
+                                    if metric not in aggregated_results[dataset_name][fset][train_size][pop][gens]:
+                                        aggregated_results[dataset_name][fset][train_size][pop][gens][metric] = []
                                     aggregated_results[dataset_name][fset][train_size][pop][gens][metric].append(result[metric])
                             else:
                                 if not ignore_missing:
@@ -740,6 +756,12 @@ def meta_models_spearman_boxplot_callback(records: dict[str, dict[str, list]], s
         "1595_poker": r'\pokerDataset',
         "1191_BNG_pbc": r'\pbcDataset',
         "1196_BNG_pharynx": r'\pharynxDataset',
+        "215_2dplanes": r'\planesDataset',
+        "344_mv": r'\mvDataset',
+        "564_fried": r'\friedDataset',
+        "1193_BNG_lowbwt": r'\lowbwtDataset',
+        "537_houses": r'\housesDataset',
+        "1199_BNG_echoMonths": r'\echoMonthsDataset'
     }
     model_palette = {
         r'Linear Regression': '#d7191c',  
@@ -943,6 +965,12 @@ def function_set_boxplot_callback(boxplot_data: dict[str, pd.DataFrame], marked_
         "1595_poker": r'\pokerDataset',
         "1191_BNG_pbc": r'\pbcDataset',
         "1196_BNG_pharynx": r'\pharynxDataset',
+        "215_2dplanes": r'\planesDataset',
+        "344_mv": r'\mvDataset',
+        "564_fried": r'\friedDataset',
+        "1193_BNG_lowbwt": r'\lowbwtDataset',
+        "537_houses": r'\housesDataset',
+        "1199_BNG_echoMonths": r'\echoMonthsDataset'
     }
     model_palette = {
         r'Train': '#1b9e77',  
@@ -1111,6 +1139,12 @@ def heatmap_callback(plot_data, metric, dataset, fset_list, size_list, pop_list,
         "1595_poker": r'\pokerDataset',
         "1191_BNG_pbc": r'\pbcDataset',
         "1196_BNG_pharynx": r'\pharynxDataset',
+        "215_2dplanes": r'\planesDataset',
+        "344_mv": r'\mvDataset',
+        "564_fried": r'\friedDataset',
+        "1193_BNG_lowbwt": r'\lowbwtDataset',
+        "537_houses": r'\housesDataset',
+        "1199_BNG_echoMonths": r'\echoMonthsDataset'
     }
     fset_alias = {
         "sum,sub,mul,div": r'\fsetId{1}',
@@ -1317,20 +1351,19 @@ def my_callback_colorbar(vmin, vmax):
 # =====================================
 
 def main():
-    palette = {'0': "#B60000", '1': "#06BC4F", '2': "#b10984", '3': "#5620bc"}
-    palette_toroid = {r'\notoroid': "#B60000", r'\toroid{2}{1}': "#06BC4F", r'\toroid{2}{2}': "#b10984", r'\toroid{2}{3}': "#5620bc"}
-
     results_folder = '../results/'
     persist = True
 
     seed_indexes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     dataset_names = ["1595_poker", "1191_BNG_pbc", "1196_BNG_pharynx"]
+    extra_datasets = ["215_2dplanes", "344_mv", "564_fried", "1193_BNG_lowbwt", "537_houses", "1199_BNG_echoMonths"]
     fset_list = ["sum,sub,mul,div", "sum,sub,mul,div,pow", "sum,sub,mul,div,sin,cos,log", "sum,sub,mul,div,square,cube,sqrt", "sum,sub,mul,div,tanh"]
     size_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
     pop_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
     gens_list = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 
     #aggregated_results = aggregate_results_files(dataset_names, fset_list, size_list, pop_list, gens_list, seed_indexes, persist=persist, ignore_missing=True)
+    #aggregated_results = add_to_aggregate_results_files(aggregated_results, extra_datasets, ["sum,sub,mul,div"], [50, 100, 200, 500], [50, 100, 200, 500], [50, 100, 200, 500], list(range(21, 30 + 1)), persist=persist, ignore_missing=True)
     with open('aggregated_results.json', 'r') as f:
         data = json.load(f)
     

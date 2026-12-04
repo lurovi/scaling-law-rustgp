@@ -6,7 +6,6 @@ import numpy as np
 
 l = []
 
-
 # 1196_BNG_pharynx
 dataset_name = '1196_BNG_pharynx'
 dataset_path = "../datasets/1196_BNG_pharynx.tsv"   # <-- change to your dataset path
@@ -30,6 +29,56 @@ categorical_cols = ["att_1", "att_3", "att_5", "att_7", "att_9"]  # list of cate
 boolean_cols = []    # list of boolean columns
 
 l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 215_2dplanes
+dataset_name = '215_2dplanes'
+dataset_path = "../datasets/215_2dplanes.tsv"   # <-- change to your dataset path
+categorical_cols = ["x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10"]  # list of categorical columns
+boolean_cols = []    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 344_mv
+dataset_name = '344_mv'
+dataset_path = "../datasets/344_mv.tsv"   # <-- change to your dataset path
+categorical_cols = ["x3"]  # list of categorical columns
+boolean_cols = ["x7", "x8"]    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 564_fried
+dataset_name = '564_fried'
+dataset_path = "../datasets/564_fried.tsv"   # <-- change to your dataset path
+categorical_cols = []  # list of categorical columns
+boolean_cols = []    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 1193_BNG_lowbwt
+dataset_name = '1193_BNG_lowbwt'
+dataset_path = "../datasets/1193_BNG_lowbwt.tsv"   # <-- change to your dataset path
+categorical_cols = ["RACE", "PTL"]  # list of categorical columns
+boolean_cols = ["LOW", "SMOKE", "HT", "UI"]    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 537_houses
+dataset_name = '537_houses'
+dataset_path = "../datasets/537_houses.tsv"   # <-- change to your dataset path
+categorical_cols = []  # list of categorical columns
+boolean_cols = []    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+# 1199_BNG_echoMonths
+dataset_name = '1199_BNG_echoMonths'
+dataset_path = "../datasets/1199_BNG_echoMonths.tsv"   # <-- change to your dataset path
+categorical_cols = []  # list of categorical columns
+boolean_cols = ["still_alive", "pericardial", "alive_at_1"]    # list of boolean columns
+
+l.append((dataset_name, dataset_path, categorical_cols, boolean_cols))
+
+
 
 # =============================================================================================
 
@@ -86,9 +135,16 @@ for dataset_name, dataset_path, categorical_cols, boolean_cols in l:
     # Random shuffle
     df = df.sample(frac=1, random_state=42).reset_index(drop=True)
 
-    # Split into two sets of 500k rows each
-    train = df.iloc[:500_000].copy()
-    test = df.iloc[500_000:1_000_000].copy()
+    if n_obs >= 500_000:
+        print("Splitting over half-milion dataset into train and test sets...")
+        # Split into two sets of 500k rows each
+        train = df.iloc[:500_000].copy()
+        test = df.iloc[500_000:1_000_000].copy()
+    else:
+        print("Splitting dataset into train and test sets...")
+        # Split into two sets where one set has 10_000 rows (test set) and the other has the rest
+        train = df.iloc[:-10_000].copy()
+        test = df.iloc[-10_000:].copy()
 
     # Save as CSV
     train.to_csv(f"../datasets/{dataset_name}_train.csv", index=False)
